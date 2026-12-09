@@ -11,6 +11,8 @@
     <link rel="stylesheet" href="{% static 'core/css/base.css' %}">
     <script src="{% static 'core/js/bootstrap.bundle.min.js' %}" defer></script>
     <script src="{% static 'core/js/app.js' %}" defer></script>
+    <script src="{% static 'core/js/search.js' %}" defer></script>
+    {% block scripts %}{% endblock %}
 </head>
 <body>
     <a class="skip-link" href="#main-content">Перейти к содержимому</a>
@@ -24,11 +26,15 @@
                     <span class="navbar-toggler-icon"></span>
                 </button>
                 <div class="collapse navbar-collapse" id="site-menu">
-                    <form class="d-flex gap-2 header-search" role="search" action="{% url 'questions:index' %}" method="get">
+                    <form class="d-flex gap-2 header-search position-relative" role="search"
+                          action="{% url 'questions:index' %}" method="get" data-search-url="{% url 'questions:search' %}">
                         <label class="visually-hidden" for="site-search">Поиск вопросов</label>
                         <input class="form-control form-control-sm" id="site-search" name="q" type="search"
-                               maxlength="100" placeholder="Найти вопрос" value="{{ query }}">
+                               maxlength="100" placeholder="Найти вопрос" value="{{ query }}" autocomplete="off"
+                               aria-controls="search-results">
                         <button class="btn btn-outline-primary btn-sm" type="submit">Найти</button>
+                        <ul id="search-results" class="list-group position-absolute top-100 start-0 end-0 z-3 shadow-sm"
+                            aria-label="Подсказки поиска" hidden></ul>
                     </form>
                     {% if user.is_authenticated %}
                         <a class="btn btn-primary btn-sm text-nowrap" href="{% url 'questions:ask' %}">Задать вопрос</a>

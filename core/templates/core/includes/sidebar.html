@@ -14,9 +14,9 @@
             <h2 class="sidebar-title mb-1">Лучшие пользователи</h2>
             <ol class="member-list">
                 {% for author in authors %}
-                    <li>{{ author.author__username }}</li>
+                    <li>{{ author }}</li>
                 {% empty %}
-                    <li class="list-unstyled text-muted">Пока нет авторов вопросов.</li>
+                    <li class="list-unstyled text-muted">Пока нет участников за эту неделю.</li>
                 {% endfor %}
             </ol>
         </section>

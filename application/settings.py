@@ -93,3 +93,47 @@ AUTH_PASSWORD_VALIDATORS = [
     )
 ]
 CSRF_FAILURE_VIEW = "core.views.csrf_failure"
+
+REDIS_URL = f"redis://{os.getenv('REDIS_HOST', '127.0.0.1')}:{os.getenv('REDIS_PORT', '6379')}"
+REDIS_CACHE_DB = os.getenv("REDIS_CACHE_DB", "1")
+REDIS_BROKER_DB = os.getenv("REDIS_BROKER_DB", "2")
+REDIS_BEAT_DB = os.getenv("REDIS_BEAT_DB", "3")
+
+CACHES = {
+    "default": {
+        "BACKEND": "django_redis.cache.RedisCache",
+        "LOCATION": f"{REDIS_URL}/{REDIS_CACHE_DB}",
+        "TIMEOUT": 600,
+        "OPTIONS": {
+            "CLIENT_CLASS": "django_redis.client.DefaultClient",
+            "IGNORE_EXCEPTIONS": True,
+            "SOCKET_CONNECT_TIMEOUT": 1,
+            "SOCKET_TIMEOUT": 1,
+        },
+    },
+}
+CELERY_BROKER_URL = f"{REDIS_URL}/{REDIS_BROKER_DB}"
+CELERY_BROKER_TRANSPORT_OPTIONS = {"socket_connect_timeout": 1, "socket_timeout": 1}
+CELERY_TASK_PUBLISH_RETRY = False
+CELERY_TASK_IGNORE_RESULT = True
+CELERY_BEAT_SCHEDULER = "redbeat.RedBeatScheduler"
+CELERY_REDBEAT_REDIS_URL = f"{REDIS_URL}/{REDIS_BEAT_DB}"
+CELERY_BEAT_SCHEDULE = {
+    "popular-tags": {"task": "questions.tasks.update_popular_tags", "schedule": 300},
+    "top-members": {"task": "questions.tasks.update_top_members", "schedule": 300},
+}
+
+CENTRIFUGO_API_URL = os.getenv("CENTRIFUGO_API_URL", "http://127.0.0.1:8000/api/publish")
+CENTRIFUGO_API_KEY = os.getenv("CENTRIFUGO_HTTP_API_KEY", "")
+CENTRIFUGO_TOKEN_KEY = os.getenv("CENTRIFUGO_CLIENT_TOKEN_HMAC_SECRET_KEY", "")
+CENTRIFUGO_WEBSOCKET_PATH = os.getenv("CENTRIFUGO_WEBSOCKET_PATH", "/connection/websocket")
+
+EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+EMAIL_HOST = os.getenv("EMAIL_HOST", "127.0.0.1")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "1025"))
+EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "0") == "1"
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+EMAIL_TIMEOUT = 5
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "answers@example.test")
+SITE_URL = os.getenv("SITE_URL", "http://localhost:8080").rstrip("/")

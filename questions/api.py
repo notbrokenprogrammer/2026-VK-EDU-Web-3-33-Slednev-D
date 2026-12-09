@@ -1,11 +1,20 @@
 from functools import wraps
+from time import time
 
+import jwt
+from django.conf import settings
+from django.core.paginator import Paginator
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import JsonResponse
+from django.shortcuts import get_object_or_404
+from django.template.loader import render_to_string
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_safe
 
 from .forms import AcceptedAnswerForm, VoteForm
-from .models import Question
+from .models import Answer, Question
+from .pagination import ANSWERS_PER_PAGE
 
 
 def authenticated_post(view):
@@ -53,3 +62,39 @@ def accept(request, pk):
     if not form.is_valid():
         return invalid(form)
     return JsonResponse(form.save())
+
+
+@require_safe
+def search(request):
+    term = request.GET.get("q", "").strip()[:100]
+    questions = Question.objects.search(term)[:5] if len(term) >= 2 else []
+    return JsonResponse({"results": [{"title": question.title, "url": question.get_absolute_url()} for question in questions]})
+
+
+@require_safe
+@never_cache
+def live_token(request):
+    if not settings.CENTRIFUGO_TOKEN_KEY:
+        return JsonResponse({"error": "Обновления отключены."}, status=503)
+    user_id = str(request.user.pk) if request.user.is_authenticated else ""
+    token = jwt.encode({"sub": user_id, "exp": int(time()) + 3600}, settings.CENTRIFUGO_TOKEN_KEY, algorithm="HS256")
+    return JsonResponse({"token": token})
+
+
+@require_safe
+@never_cache
+def answer_update(request, question_id, answer_id):
+    question = get_object_or_404(Question, pk=question_id)
+    answers = Answer.objects.for_question(question, request.user)
+    answer = get_object_or_404(answers, pk=answer_id)
+
+    paginator = Paginator(question.answers.all().order_by("pk"), ANSWERS_PER_PAGE)
+    page = paginator.page(1)
+    page.visible_numbers = paginator.get_elided_page_range(1)
+    return JsonResponse({
+        "html": render_to_string("questions/includes/answer-card.html", {"answer": answer, "question": question}, request),
+        "count": paginator.count,
+        "pagination": render_to_string("questions/includes/pagination.html", {
+            "page_obj": page, "label": "Страницы ответов", "fragment": "#answers",
+        }, request),
+    })

@@ -1,6 +1,14 @@
 {% extends "core/base.html" %}
+{% load static %}
 
 {% block title %}{{ question.title }} — Ответы{% endblock %}
+
+{% block scripts %}
+    {% if websocket_path %}
+        <script src="https://unpkg.com/centrifuge@5.4.0/dist/centrifuge.js" defer></script>
+        <script src="{% static 'core/js/live-answers.js' %}" defer></script>
+    {% endif %}
+{% endblock %}
 
 {% block content %}
     <a class="small d-inline-block mb-4" href="{% url 'questions:index' %}">← Все вопросы</a>
@@ -18,16 +26,24 @@
         </div>
     </article>
 
-    <section id="answers" aria-labelledby="answers-title">
+    <section id="answers" aria-labelledby="answers-title"
+             data-page="{{ page_obj.number }}" data-question="{{ question.pk }}" data-websocket="{{ websocket_path }}"
+             data-token-url="{% url 'questions:live-token' %}"
+             data-update-url="{% url 'questions:answer-update' question.pk 0 %}">
         <h2 id="answers-title" class="h4 fw-bold mb-3">Ответы: {{ question.answer_count }}</h2>
-        <div class="d-flex flex-column gap-3">
+        <p id="new-answer-alert" class="alert alert-info" role="status" hidden>
+            Появился новый ответ. <a href="{{ question.get_absolute_url }}#answers">Посмотреть ответы</a>
+        </p>
+        <div id="answer-list" class="d-flex flex-column gap-3">
             {% for answer in page_obj %}
                 {% include "questions/includes/answer-card.html" with answer=answer question=question user=user only %}
             {% empty %}
-                <p class="text-muted mb-0">На этот вопрос пока никто не ответил.</p>
+                <p id="no-answers" class="text-muted mb-0">На этот вопрос пока никто не ответил.</p>
             {% endfor %}
         </div>
-        {% include "questions/includes/pagination.html" with label="Страницы ответов" fragment="#answers" %}
+        <div id="answer-pages">
+            {% include "questions/includes/pagination.html" with label="Страницы ответов" fragment="#answers" %}
+        </div>
     </section>
 
     <section class="mt-5" aria-labelledby="reply-title">
