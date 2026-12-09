@@ -1,49 +1,55 @@
-# Ответы · ДЗ 5 по веб-разработке VK Education
+# Ответы · ДЗ 6 по веб-разработке VK Education
 
 Учебный сайт вопросов и ответов на Django 5.2 и PostgreSQL 16. Здесь можно зарегистрироваться, задать вопрос, ответить другому участнику и проголосовать. Автор вопроса может отметить один правильный ответ.
 
 ## Подготовка окружения
 
-Команды выполняются из корня ветки `hw-5`. Создайте два файла конфигурации. В примере ниже Python генерирует новый секрет Django и пароль БД. Команды рассчитаны на первый запуск.
+Команды выполняются из корня ветки `hw-6`. При первом запуске создайте `.env.docker` с паролем БД и случайными ключами Django и Centrifugo. Если файл остался от ДЗ 4, команда ниже сохранит его пароль БД и добавит новые параметры.
 
 ```bash
 python3 - <<'PY'
 from pathlib import Path
 from secrets import token_urlsafe
 
-template = Path(".env.example").read_text()
-template = template.replace("DJANGO_SECRET_KEY=\n", f"DJANGO_SECRET_KEY={token_urlsafe(48)}\n")
-template = template.replace("POSTGRES_PASSWORD=\n", f"POSTGRES_PASSWORD={token_urlsafe(32)}\n")
-for filename, host in [(".env.local", "127.0.0.1"), (".env.docker", "db")]:
-    with open(filename, "x") as env_file:
-        env_file.write(template.replace("POSTGRES_HOST=127.0.0.1", f"POSTGRES_HOST={host}"))
+path = Path(".env.docker")
+example = dict(line.split("=", 1) for line in Path(".env.example").read_text().splitlines() if line)
+if path.exists():
+    example.update(line.split("=", 1) for line in path.read_text().splitlines()
+                   if "=" in line and not line.lstrip().startswith("#"))
+example.update(POSTGRES_HOST="db", REDIS_HOST="redis", EMAIL_HOST="maildev")
+for name in ("DJANGO_SECRET_KEY", "POSTGRES_PASSWORD", "CENTRIFUGO_HTTP_API_KEY",
+             "CENTRIFUGO_CLIENT_TOKEN_HMAC_SECRET_KEY"):
+    if not example[name]:
+        example[name] = token_urlsafe(32)
+path.touch(mode=0o600, exist_ok=True)
+path.write_text("".join(f"{name}={value}\n" for name, value in example.items()))
 PY
 ```
 
 ## Запуск в Docker
 
 ```bash
-docker compose up --build -d
-docker compose exec web python manage.py createsuperuser
+docker compose --env-file .env.docker up --build -d
+docker compose --env-file .env.docker exec web python manage.py createsuperuser
 ```
 
-Откройте [сайт через nginx](http://localhost:8080/) или [админку](http://localhost:8080/admin/). Nginx раздаёт файлы из томов `static` и `media`, а запросы приложения передаёт Django. Прямой адрес Django для отладки — http://localhost:8000/. При запуске веб-контейнер дожидается готовности PostgreSQL и применяет миграции. Команда `docker compose down` останавливает сервисы. Именованный том `pgdata` хранит БД между запусками.
+Откройте [сайт через nginx](http://localhost:8080/), [админку](http://localhost:8080/admin/) или [локальный почтовый ящик MailDev](http://localhost:1080/). Веб-контейнер применяет миграции при запуске. Остановить контейнеры можно командой `docker compose --env-file .env.docker down`. База сохраняется в томе `pgdata`.
 
-## Запуск Django на компьютере
+## Как проверить ДЗ 6
 
-Понадобятся Python 3.12 и PostgreSQL. Можно поднять только базу через Compose и запустить Django локально.
+1. Добавьте несколько учебных вопросов и ответов через `docker compose --env-file .env.docker exec web python manage.py fill_db 5`.
+2. Откройте один вопрос в двух окнах браузера. В одном войдите и отправьте ответ. Во втором на первой странице появится карточка без перезагрузки. На второй и следующих страницах появится сообщение о новом ответе.
+3. Укажите email у автора вопроса и отправьте ответ. Письмо со ссылкой будет видно в MailDev.
+4. Введите начало слова из заголовка или текста вопроса. После короткой паузы появятся подсказки, а кнопка «Найти» откроет полный список совпадений.
+5. Проверьте правую колонку после первого открытия сайта. Beat пересчитывает оба рейтинга каждые 5 минут, ключи кэша живут 10 минут.
 
-```bash
-docker compose up -d --wait db
-python3.12 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-python manage.py migrate
-python manage.py createsuperuser
-python manage.py runserver
-```
+## Как устроено ДЗ 6
 
-Для уже установленного PostgreSQL укажите в `.env.local` имя существующей базы, её владельца, пароль и порт. При таком запуске шаг с Compose можно пропустить.
+- `application/settings.py` задаёт подключения и расписание. Redis использует базы 1 для кэша, 2 для брокера и 3 для расписания RedBeat.
+- `questions/sidebar.py` считает 10 тегов по вопросам за три месяца и 10 участников по их самому высокому рейтингу вопроса или ответа за неделю. Колонка берёт результат из кэша и заполняет его из БД при первом обращении.
+- `questions/views.py` сохраняет ответ и после записи ставит две задачи из `questions/tasks.py` в очередь. Одна отправляет событие в Centrifugo, вторая отправляет письмо.
+- `live-answers.js` подписывается на канал вопроса. При событии он запрашивает готовую карточку у Django. Библиотека Centrifuge загружается с unpkg.
+- `questions/models.py` описывает полнотекстовый поиск и GIN-индекс PostgreSQL. `search.js` ждёт 300 мс после набора и показывает до пяти совпадений.
 
 ## Как проверить ДЗ 4 и 5
 
@@ -59,7 +65,7 @@ python manage.py runserver
 Сразу после миграций сайт работает с пустой базой. Для быстрого просмотра выполните `python manage.py fill_db 5`. Для проверки объёма из задания выполните команду ниже. В Docker добавьте перед ней `docker compose exec web`.
 
 ```bash
-python manage.py fill_db 10000
+python manage.py fill_db 10001
 ```
 
 Каждый запуск добавляет записи одной транзакцией. При коэффициенте 10 000 добавится 10 000 пользователей с профилями, 100 000 вопросов, 1 000 000 ответов, 10 000 тегов и 2 000 000 лайков. Если нужны значения строго выше этих порогов за один запуск, укажите 10 001. Минимальный коэффициент для пустой базы равен 2. Для одного пользователя есть только 110 разных объектов на требуемые 200 лайков.
@@ -74,8 +80,10 @@ python manage.py fill_db 10000
 
 Добавьте `?page=2` к адресу для перехода на вторую страницу. Генератор создаёт по 37 ответов у первого вопроса каждой десятки. Отсутствующий вопрос или тег возвращает HTTP 404. Отладочная панель подключается при `DJANGO_DEBUG=1`.
 
-Для проверки регистрации, разрешений, аватаров, форм, голосования, пагинации и запросов к БД выполните `DJANGO_DEBUG=0 python manage.py test`. Пользователю PostgreSQL для запуска тестов требуется право создания тестовой базы.
+Команда тестов — `docker compose --env-file .env.docker exec -e DJANGO_DEBUG=0 web python manage.py test`. Пользователю PostgreSQL требуется право создания тестовой базы.
 
 [Условия ДЗ 4](https://github.com/PaperDevil/webtech-2-2026/blob/master/homeworks/markdown/task-4.md)
 
 [Условия ДЗ 5](https://github.com/PaperDevil/webtech-2-2026/blob/master/homeworks/markdown/task-5.md)
+
+[Условия ДЗ 6](https://github.com/PaperDevil/webtech-2-2026/blob/master/homeworks/markdown/task-6.md)

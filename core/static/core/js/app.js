@@ -12,51 +12,58 @@ async function postAction(url, fields) {
     return result;
 }
 
-document.querySelectorAll(".vote-widget").forEach((widget) => {
+// События от новых карточек тоже доходят до document.
+document.addEventListener("click", async (event) => {
+    const selected = event.target.closest("[data-vote]");
+    if (!selected || selected.disabled) return;
+    const widget = selected.closest(".vote-widget");
     const buttons = [...widget.querySelectorAll("[data-vote]")];
-    widget.addEventListener("click", async (event) => {
-        const selected = event.target.closest("[data-vote]");
-        if (!selected || selected.disabled) return;
-        const value = selected.getAttribute("aria-pressed") === "true" ? "0" : selected.dataset.vote;
-        buttons.forEach(button => { button.disabled = true; });
-        try {
-            const data = await postAction(widget.dataset.url, { value });
-            widget.querySelector(".vote-count").textContent = data.score;
-            buttons.forEach(button => {
-                const active = Number(button.dataset.vote) === data.vote;
-                button.setAttribute("aria-pressed", String(active));
-                button.title = active ? "Нажмите, чтобы снять голос" : "";
-            });
-        } catch (error) {
-            window.alert(error.message);
-        } finally {
-            buttons.forEach(button => { button.disabled = false; });
-        }
-    });
+    const value = selected.getAttribute("aria-pressed") === "true" ? "0" : selected.dataset.vote;
+    buttons.forEach(button => { button.disabled = true; });
+    try {
+        const data = await postAction(widget.dataset.url, { value });
+        widget.querySelector(".vote-count").textContent = data.score;
+        buttons.forEach(button => {
+            const active = Number(button.dataset.vote) === data.vote;
+            button.setAttribute("aria-pressed", String(active));
+            button.title = active ? "Нажмите, чтобы снять голос" : "";
+        });
+    } catch (error) {
+        window.alert(error.message);
+    } finally {
+        buttons.forEach(button => { button.disabled = false; });
+    }
 });
 
-const choices = [...document.querySelectorAll(".accept-input")];
-choices.forEach((choice) => {
-    choice.addEventListener("change", async () => {
-        const desired = choice.checked;
-        choices.forEach(input => { input.disabled = true; });
-        try {
-            const data = await postAction(choice.dataset.url, {
-                answer: choice.dataset.answer, accepted: desired ? "1" : "0",
-            });
-            choices.forEach(input => {
-                if (data.accepted || Number(input.dataset.answer) === data.answer) {
-                    input.checked = data.accepted && Number(input.dataset.answer) === data.answer;
-                    input.closest(".answer-card").dataset.accepted = String(input.checked);
-                }
-            });
-        } catch (error) {
-            choice.checked = !desired;
-            window.alert(error.message);
-        } finally {
-            choices.forEach(input => { input.disabled = false; });
-        }
-    });
+let savingAcceptedAnswer = false;
+document.addEventListener("change", async (event) => {
+    const choice = event.target;
+    if (!choice.matches(".accept-input")) return;
+    const desired = choice.checked;
+    if (savingAcceptedAnswer) {
+        choice.checked = !desired;
+        return;
+    }
+    savingAcceptedAnswer = true;
+    const choices = [...document.querySelectorAll(".accept-input")];
+    choices.forEach(input => { input.disabled = true; });
+    try {
+        const data = await postAction(choice.dataset.url, {
+            answer: choice.dataset.answer, accepted: desired ? "1" : "0",
+        });
+        document.querySelectorAll(".accept-input").forEach(input => {
+            if (data.accepted || Number(input.dataset.answer) === data.answer) {
+                input.checked = data.accepted && Number(input.dataset.answer) === data.answer;
+                input.closest(".answer-card").dataset.accepted = String(input.checked);
+            }
+        });
+    } catch (error) {
+        choice.checked = !desired;
+        window.alert(error.message);
+    } finally {
+        savingAcceptedAnswer = false;
+        choices.forEach(input => { input.disabled = false; });
+    }
 });
 // Локальный предпросмотр аватара.
 document.querySelectorAll("[data-avatar-input]").forEach((input) => {

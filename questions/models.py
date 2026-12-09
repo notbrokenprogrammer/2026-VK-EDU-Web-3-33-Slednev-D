@@ -1,18 +1,19 @@
+import re
+
 from django.conf import settings
+from django.contrib.postgres.indexes import GinIndex
+from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector
 from django.db import models
 from django.db.models import Count, OuterRef, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce, Lower
 from django.urls import reverse
 
 
-class TagQuerySet(models.QuerySet):
-    def popular(self):
-        return self.annotate(uses=Count("questions")).order_by("-uses", "name")
+QUESTION_SEARCH_VECTOR = SearchVector("title", "text", config="russian")
 
 
 class Tag(models.Model):
     name = models.SlugField("Название", max_length=64, allow_unicode=True, unique=True)
-    objects = TagQuerySet.as_manager()
 
     class Meta:
         verbose_name = "тег"
@@ -47,18 +48,25 @@ class QuestionQuerySet(models.QuerySet):
     def newest(self, query="", user=None):
         questions = self.cards(user)
         if query:
-            questions = questions.filter(Q(title__icontains=query) | Q(text__icontains=query))
+            return questions.search(query)
         return questions.order_by("-created_at", "-pk")
+
+    def search(self, text):
+        words = re.findall(r"[^\W_]+", text)
+        if not words:
+            return self.none()
+        # Последнее слово может быть ещё не допечатано.
+        words[-1] += ":*"
+        query = SearchQuery(" & ".join(words), config="russian", search_type="raw")
+        return self.alias(document=QUESTION_SEARCH_VECTOR).filter(document=query).order_by(
+            SearchRank(QUESTION_SEARCH_VECTOR, query).desc(), "-created_at", "-pk",
+        )
 
     def popular(self, user=None):
         return self.cards(user).order_by("-score", "-created_at", "-pk")
 
     def by_tag(self, tag, user=None):
         return self.popular(user).filter(tags=tag)
-
-    def top_authors(self):
-        return self.values("author__username").annotate(total=Count("*")).order_by("-total", "author__username")
-
 
 class Question(models.Model):
     author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, verbose_name="Автор")
@@ -71,7 +79,10 @@ class Question(models.Model):
     class Meta:
         verbose_name = "вопрос"
         verbose_name_plural = "вопросы"
-        indexes = [models.Index(fields=["-created_at", "-id"])]
+        indexes = [
+            models.Index(fields=["-created_at", "-id"]),
+            GinIndex(QUESTION_SEARCH_VECTOR, name="question_search_gin"),
+        ]
 
     def __str__(self):
         return self.title
@@ -81,11 +92,13 @@ class Question(models.Model):
 
 
 class AnswerQuerySet(models.QuerySet):
+    def with_score(self):
+        return self.annotate(score=Sum("likes__value", default=0))
+
     def for_question(self, question, user=None):
-        return self.filter(question=question).select_related("author__profile").annotate(
-            score=Sum("likes__value", default=0),
+        return self.filter(question=question).with_score().select_related("author__profile").annotate(
             vote=current_vote(AnswerLike.objects.filter(answer_id=OuterRef("pk")), user),
-        ).order_by("-accepted", "created_at", "pk")
+        ).order_by("-accepted", "-score", "created_at", "pk")
 
 
 class Answer(models.Model):
@@ -102,10 +115,13 @@ class Answer(models.Model):
         constraints = [models.UniqueConstraint(fields=["question"], condition=Q(accepted=True), name="one_accepted_answer")]
 
     def page_url(self, per_page):
-        # Принятый ответ идёт первым, остальные упорядочены по времени и ID.
-        earlier = Q(created_at__lt=self.created_at) | Q(created_at=self.created_at, pk__lt=self.pk)
-        ahead = Answer.objects.filter(question_id=self.question_id).filter(Q(accepted=True) | earlier)
-        page = 1 if self.accepted else ahead.count() // per_page + 1
+        page = 1
+        if not self.accepted:
+            answers = self.question.answers.with_score()
+            score = answers.values_list("score", flat=True).get(pk=self.pk)
+            earlier = Q(created_at__lt=self.created_at) | Q(created_at=self.created_at, pk__lt=self.pk)
+            ahead = answers.filter(Q(accepted=True) | Q(score__gt=score) | (Q(score=score) & earlier))
+            page = ahead.count() // per_page + 1
         return f"{self.question.get_absolute_url()}?page={page}#answer-{self.pk}"
 
     def __str__(self):

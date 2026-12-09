@@ -1,14 +1,18 @@
+from functools import partial
+
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import redirect_to_login
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_safe
 
 from .forms import AnswerForm, QuestionForm
 from .models import Answer, Question, Tag
-from .pagination import paginate
+from .pagination import ANSWERS_PER_PAGE, paginate
+from .tasks import email_question_author, publish_answer
 
 QUESTIONS_PER_PAGE = 20
-ANSWERS_PER_PAGE = 30
 
 
 @require_safe
@@ -40,9 +44,15 @@ def detail(request, question_id):
             return redirect_to_login(request.get_full_path())
         if form.is_valid():
             answer = form.save(request.user, question)
+            if settings.CENTRIFUGO_API_KEY:
+                transaction.on_commit(partial(publish_answer.delay, question.pk, answer.pk), robust=True)
+            transaction.on_commit(partial(email_question_author.delay, answer.pk), robust=True)
             return redirect(answer.page_url(ANSWERS_PER_PAGE))
     page = paginate(Answer.objects.for_question(question, request.user), request, ANSWERS_PER_PAGE)
-    return render(request, "questions/question.html", {"question": question, "page_obj": page, "form": form})
+    return render(request, "questions/question.html", {
+        "question": question, "page_obj": page, "form": form,
+        "websocket_path": settings.CENTRIFUGO_WEBSOCKET_PATH if settings.CENTRIFUGO_TOKEN_KEY else "",
+    })
 
 
 @login_required
