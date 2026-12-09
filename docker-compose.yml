@@ -26,7 +26,7 @@ services:
 
   web:
     <<: *django
-    command: sh -c "python manage.py migrate && python manage.py collectstatic --noinput && python manage.py runserver 0.0.0.0:8000"
+    command: sh -c "python manage.py migrate && python manage.py collectstatic --noinput && gunicorn -c gunicorn.conf.py application.wsgi:application"
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
@@ -78,6 +78,13 @@ services:
     image: maildev/maildev:2.2.1
     ports:
       - "127.0.0.1:1080:1080"
+
+  wsgi-demo:
+    build: .
+    image: answers-django
+    command: gunicorn --bind 0.0.0.0:8081 demo_wsgi:application
+    ports:
+      - "127.0.0.1:8081:8081"
 
 volumes:
   media:
