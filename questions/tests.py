@@ -114,9 +114,11 @@ class WriteTests(TestCase):
             self.assertEqual(self.client.post(url, {"value": 1}).status_code, 409)
             self.assertEqual(self.client.post(url, {"value": -1}).json(), {"score": -1, "vote": -1})
             self.assertEqual(obj.likes.get().value, -1)
+            self.assertEqual(self.client.post(url, {"value": 0}).json(), {"score": 0, "vote": 0})
+            self.assertFalse(obj.likes.exists())
             self.client.logout()
-        self.assertEqual(Question.objects.popular().first().score, -1)
-        self.assertEqual(Answer.objects.for_question(self.question).first().score, -1)
+        self.assertEqual(Question.objects.popular().first().score, 0)
+        self.assertEqual(Answer.objects.for_question(self.question).first().score, 0)
 
     def test_only_question_author_can_choose_its_answer(self):
         url = reverse("questions:accept", args=[self.question.pk])

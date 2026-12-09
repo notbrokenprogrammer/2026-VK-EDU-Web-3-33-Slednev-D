@@ -5,9 +5,9 @@
         <span class="btn btn-outline-secondary vote-count" aria-live="polite">{{ item.score }}</span>
         <button class="btn btn-outline-secondary vote-button" type="button" data-vote="1"
                 aria-label="Поставить лайк" aria-pressed="{% if item.vote == 1 %}true{% else %}false{% endif %}"
-                {% if not user.is_authenticated %}disabled title="Войдите, чтобы голосовать"{% elif item.vote == 1 %}disabled title="Эта оценка уже поставлена"{% endif %}>+</button>
+                {% if not user.is_authenticated %}disabled title="Войдите, чтобы голосовать"{% elif item.vote == 1 %}title="Нажмите, чтобы снять голос"{% endif %}>+</button>
         <button class="btn btn-outline-secondary vote-button" type="button" data-vote="-1"
                 aria-label="Поставить дизлайк" aria-pressed="{% if item.vote == -1 %}true{% else %}false{% endif %}"
-                {% if not user.is_authenticated %}disabled title="Войдите, чтобы голосовать"{% elif item.vote == -1 %}disabled title="Эта оценка уже поставлена"{% endif %}>−</button>
+                {% if not user.is_authenticated %}disabled title="Войдите, чтобы голосовать"{% elif item.vote == -1 %}title="Нажмите, чтобы снять голос"{% endif %}>−</button>
     </div>
 </div>

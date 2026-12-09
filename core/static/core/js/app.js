@@ -17,19 +17,20 @@ document.querySelectorAll(".vote-widget").forEach((widget) => {
     widget.addEventListener("click", async (event) => {
         const selected = event.target.closest("[data-vote]");
         if (!selected || selected.disabled) return;
+        const value = selected.getAttribute("aria-pressed") === "true" ? "0" : selected.dataset.vote;
         buttons.forEach(button => { button.disabled = true; });
         try {
-            const data = await postAction(widget.dataset.url, { value: selected.dataset.vote });
+            const data = await postAction(widget.dataset.url, { value });
             widget.querySelector(".vote-count").textContent = data.score;
             buttons.forEach(button => {
                 const active = Number(button.dataset.vote) === data.vote;
                 button.setAttribute("aria-pressed", String(active));
-                button.title = active ? "Эта оценка уже поставлена" : "";
+                button.title = active ? "Нажмите, чтобы снять голос" : "";
             });
         } catch (error) {
             window.alert(error.message);
         } finally {
-            buttons.forEach(button => { button.disabled = button.getAttribute("aria-pressed") === "true"; });
+            buttons.forEach(button => { button.disabled = false; });
         }
     });
 });
