@@ -1,8 +1,31 @@
 import json
+from datetime import datetime, timezone
+from pathlib import Path
 from urllib.parse import parse_qs
 
 
+SAMPLE_FILE = Path(__file__).with_name("core") / "static" / "sample.html"
+SAMPLE_TIMESTAMP = b"2026-01-01T00:00:00Z"
+
+
+def serve_sample(path, start_response):
+    body = SAMPLE_FILE.read_bytes()
+    if path == "/benchmark/":
+        timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        body = body.replace(SAMPLE_TIMESTAMP, timestamp.encode("ascii"), 1)
+
+    start_response("200 OK", [
+        ("Content-Type", "text/html; charset=utf-8"),
+        ("Content-Length", str(len(body))),
+    ])
+    return [body]
+
+
 def application(environ, start_response):
+    path = environ.get("PATH_INFO", "")
+    if path in {"/sample.html", "/benchmark/"}:
+        return serve_sample(path, start_response)
+
     get_params = parse_qs(environ.get("QUERY_STRING", ""), keep_blank_values=True)
     post_params = {}
     status = "200 OK"

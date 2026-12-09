@@ -1,0 +1,233 @@
+10.12.2026, macOS arm64, nginx 1.31.10, Gunicorn 23.0.0
+Отдельный прогрев каждого URL одним запросом curl.
+
+$ ab -q -s 5 -n 1000 -c 2 http://127.0.0.1:8080/sample.html
+
+This is ApacheBench, Version 2.3 <$Revision: 1913912 $>
+Copyright 1996 Adam Twiss, Zeus Technology Ltd, http://www.zeustech.net/
+Licensed to The Apache Software Foundation, http://www.apache.org/
+
+Benchmarking 127.0.0.1 (be patient).....done
+
+
+Server Software:        nginx/1.31.10
+Server Hostname:        127.0.0.1
+Server Port:            8080
+
+Document Path:          /sample.html
+Document Length:        532 bytes
+
+Concurrency Level:      2
+Time taken for tests:   0.095 seconds
+Complete requests:      1000
+Failed requests:        0
+Total transferred:      858000 bytes
+HTML transferred:       532000 bytes
+Requests per second:    10571.72 [#/sec] (mean)
+Time per request:       0.189 [ms] (mean)
+Time per request:       0.095 [ms] (mean, across all concurrent requests)
+Transfer rate:          8857.94 [Kbytes/sec] received
+
+Connection Times (ms)
+              min  mean[+/-sd] median   max
+Connect:        0    0   0.1      0       1
+Processing:     0    0   0.1      0       1
+Waiting:        0    0   0.1      0       1
+Total:          0    0   0.1      0       1
+
+Percentage of the requests served within a certain time (ms)
+  50%      0
+  66%      0
+  75%      0
+  80%      0
+  90%      0
+  95%      0
+  98%      0
+  99%      0
+ 100%      1 (longest request)
+
+$ ab -q -s 5 -n 1000 -c 2 http://127.0.0.1:8081/sample.html
+
+This is ApacheBench, Version 2.3 <$Revision: 1913912 $>
+Copyright 1996 Adam Twiss, Zeus Technology Ltd, http://www.zeustech.net/
+Licensed to The Apache Software Foundation, http://www.apache.org/
+
+Benchmarking 127.0.0.1 (be patient).....done
+
+
+Server Software:        gunicorn
+Server Hostname:        127.0.0.1
+Server Port:            8081
+
+Document Path:          /sample.html
+Document Length:        532 bytes
+
+Concurrency Level:      2
+Time taken for tests:   0.303 seconds
+Complete requests:      1000
+Failed requests:        0
+Total transferred:      686000 bytes
+HTML transferred:       532000 bytes
+Requests per second:    3302.03 [#/sec] (mean)
+Time per request:       0.606 [ms] (mean)
+Time per request:       0.303 [ms] (mean, across all concurrent requests)
+Transfer rate:          2212.10 [Kbytes/sec] received
+
+Connection Times (ms)
+              min  mean[+/-sd] median   max
+Connect:        0    0   0.0      0       0
+Processing:     0    1   0.2      0       1
+Waiting:        0    0   0.2      0       1
+Total:          0    1   0.2      0       1
+ERROR: The median and mean for the processing time are more than twice the standard
+       deviation apart. These results are NOT reliable.
+ERROR: The median and mean for the total time are more than twice the standard
+       deviation apart. These results are NOT reliable.
+
+Percentage of the requests served within a certain time (ms)
+  50%      0
+  66%      1
+  75%      1
+  80%      1
+  90%      1
+  95%      1
+  98%      1
+  99%      1
+ 100%      1 (longest request)
+
+$ ab -q -s 5 -n 1000 -c 2 http://127.0.0.1:8081/benchmark/
+
+This is ApacheBench, Version 2.3 <$Revision: 1913912 $>
+Copyright 1996 Adam Twiss, Zeus Technology Ltd, http://www.zeustech.net/
+Licensed to The Apache Software Foundation, http://www.apache.org/
+
+Benchmarking 127.0.0.1 (be patient).....done
+
+
+Server Software:        gunicorn
+Server Hostname:        127.0.0.1
+Server Port:            8081
+
+Document Path:          /benchmark/
+Document Length:        532 bytes
+
+Concurrency Level:      2
+Time taken for tests:   0.326 seconds
+Complete requests:      1000
+Failed requests:        0
+Total transferred:      686000 bytes
+HTML transferred:       532000 bytes
+Requests per second:    3067.64 [#/sec] (mean)
+Time per request:       0.652 [ms] (mean)
+Time per request:       0.326 [ms] (mean, across all concurrent requests)
+Transfer rate:          2055.08 [Kbytes/sec] received
+
+Connection Times (ms)
+              min  mean[+/-sd] median   max
+Connect:        0    0   0.1      0       1
+Processing:     0    1   0.3      0       3
+Waiting:        0    0   0.2      0       2
+Total:          0    1   0.3      1       3
+ERROR: The median and mean for the processing time are more than twice the standard
+       deviation apart. These results are NOT reliable.
+
+Percentage of the requests served within a certain time (ms)
+  50%      1
+  66%      1
+  75%      1
+  80%      1
+  90%      1
+  95%      1
+  98%      1
+  99%      1
+ 100%      3 (longest request)
+
+$ ab -q -s 5 -n 1000 -c 2 http://127.0.0.1:8080/benchmark/
+
+This is ApacheBench, Version 2.3 <$Revision: 1913912 $>
+Copyright 1996 Adam Twiss, Zeus Technology Ltd, http://www.zeustech.net/
+Licensed to The Apache Software Foundation, http://www.apache.org/
+
+Benchmarking 127.0.0.1 (be patient).....done
+
+
+Server Software:        nginx/1.31.10
+Server Hostname:        127.0.0.1
+Server Port:            8080
+
+Document Path:          /benchmark/
+Document Length:        532 bytes
+
+Concurrency Level:      2
+Time taken for tests:   0.349 seconds
+Complete requests:      1000
+Failed requests:        0
+Total transferred:      714000 bytes
+HTML transferred:       532000 bytes
+Requests per second:    2868.25 [#/sec] (mean)
+Time per request:       0.697 [ms] (mean)
+Time per request:       0.349 [ms] (mean, across all concurrent requests)
+Transfer rate:          1999.93 [Kbytes/sec] received
+
+Connection Times (ms)
+              min  mean[+/-sd] median   max
+Connect:        0    0   0.0      0       0
+Processing:     0    1   2.1      0      47
+Waiting:        0    1   2.1      0      47
+Total:          0    1   2.1      1      47
+
+Percentage of the requests served within a certain time (ms)
+  50%      1
+  66%      1
+  75%      1
+  80%      1
+  90%      1
+  95%      1
+  98%      1
+  99%      1
+ 100%     47 (longest request)
+
+$ ab -q -s 5 -n 1000 -c 2 http://127.0.0.1:8080/benchmark/cached/
+
+This is ApacheBench, Version 2.3 <$Revision: 1913912 $>
+Copyright 1996 Adam Twiss, Zeus Technology Ltd, http://www.zeustech.net/
+Licensed to The Apache Software Foundation, http://www.apache.org/
+
+Benchmarking 127.0.0.1 (be patient).....done
+
+
+Server Software:        nginx/1.31.10
+Server Hostname:        127.0.0.1
+Server Port:            8080
+
+Document Path:          /benchmark/cached/
+Document Length:        532 bytes
+
+Concurrency Level:      2
+Time taken for tests:   0.059 seconds
+Complete requests:      1000
+Failed requests:        0
+Total transferred:      735000 bytes
+HTML transferred:       532000 bytes
+Requests per second:    17067.18 [#/sec] (mean)
+Time per request:       0.117 [ms] (mean)
+Time per request:       0.059 [ms] (mean, across all concurrent requests)
+Transfer rate:          12250.37 [Kbytes/sec] received
+
+Connection Times (ms)
+              min  mean[+/-sd] median   max
+Connect:        0    0   0.0      0       0
+Processing:     0    0   0.0      0       0
+Waiting:        0    0   0.0      0       0
+Total:          0    0   0.0      0       0
+
+Percentage of the requests served within a certain time (ms)
+  50%      0
+  66%      0
+  75%      0
+  80%      0
+  90%      0
+  95%      0
+  98%      0
+  99%      0
+ 100%      0 (longest request)

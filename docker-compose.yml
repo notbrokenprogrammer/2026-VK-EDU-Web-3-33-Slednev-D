@@ -26,7 +26,7 @@ services:
 
   web:
     <<: *django
-    command: sh -c "python manage.py migrate && python manage.py collectstatic --noinput && gunicorn -c gunicorn.conf.py application.wsgi:application"
+    command: sh -c "python manage.py migrate && python manage.py collectstatic --noinput && exec gunicorn -c gunicorn.conf.py application.wsgi:application"
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
@@ -39,6 +39,7 @@ services:
     depends_on:
       - web
       - centrifugo
+      - wsgi-demo
     ports:
       - "127.0.0.1:8080:80"
     volumes:
@@ -82,7 +83,7 @@ services:
   wsgi-demo:
     build: .
     image: answers-django
-    command: gunicorn --bind 0.0.0.0:8081 demo_wsgi:application
+    command: gunicorn -c gunicorn.conf.py --bind 0.0.0.0:8081 demo_wsgi:application
     ports:
       - "127.0.0.1:8081:8081"
 
