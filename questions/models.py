@@ -92,11 +92,13 @@ class Question(models.Model):
 
 
 class AnswerQuerySet(models.QuerySet):
+    def with_score(self):
+        return self.annotate(score=Sum("likes__value", default=0))
+
     def for_question(self, question, user=None):
-        return self.filter(question=question).select_related("author__profile").annotate(
-            score=Sum("likes__value", default=0),
+        return self.filter(question=question).with_score().select_related("author__profile").annotate(
             vote=current_vote(AnswerLike.objects.filter(answer_id=OuterRef("pk")), user),
-        ).order_by("-accepted", "created_at", "pk")
+        ).order_by("-accepted", "-score", "created_at", "pk")
 
 
 class Answer(models.Model):
@@ -113,10 +115,13 @@ class Answer(models.Model):
         constraints = [models.UniqueConstraint(fields=["question"], condition=Q(accepted=True), name="one_accepted_answer")]
 
     def page_url(self, per_page):
-        # Принятый ответ идёт первым, остальные упорядочены по времени и ID.
-        earlier = Q(created_at__lt=self.created_at) | Q(created_at=self.created_at, pk__lt=self.pk)
-        ahead = Answer.objects.filter(question_id=self.question_id).filter(Q(accepted=True) | earlier)
-        page = 1 if self.accepted else ahead.count() // per_page + 1
+        page = 1
+        if not self.accepted:
+            answers = self.question.answers.with_score()
+            score = answers.values_list("score", flat=True).get(pk=self.pk)
+            earlier = Q(created_at__lt=self.created_at) | Q(created_at=self.created_at, pk__lt=self.pk)
+            ahead = answers.filter(Q(accepted=True) | Q(score__gt=score) | (Q(score=score) & earlier))
+            page = ahead.count() // per_page + 1
         return f"{self.question.get_absolute_url()}?page={page}#answer-{self.pk}"
 
     def __str__(self):

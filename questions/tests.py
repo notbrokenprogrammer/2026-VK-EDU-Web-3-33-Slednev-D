@@ -136,6 +136,14 @@ class WriteTests(TestCase):
         self.client.post(url, {"answer": second.pk, "accepted": "0"})
         self.assertFalse(self.question.answers.filter(accepted=True).exists())
 
+    def test_answer_page_url_follows_rating_order(self):
+        accepted = Answer.objects.create(question=self.question, author=self.author, text="Принятый", accepted=True)
+        popular = Answer.objects.create(question=self.question, author=self.reader, text="Популярный")
+        AnswerLike.objects.create(answer=popular, user=self.author, value=1)
+        self.assertEqual(list(Answer.objects.for_question(self.question)), [accepted, popular, self.answer])
+        self.assertEqual(popular.page_url(2), f"{self.question.get_absolute_url()}?page=1#answer-{popular.pk}")
+        self.assertEqual(self.answer.page_url(2), f"{self.question.get_absolute_url()}?page=2#answer-{self.answer.pk}")
+
     def test_ajax_csrf_failure_is_json(self):
         from django.test import Client
 
