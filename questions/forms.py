@@ -48,17 +48,20 @@ class AnswerForm(StyledFields, forms.ModelForm):
 
 
 class VoteForm(forms.Form):
-    value = forms.TypedChoiceField(choices=[(1, "Лайк"), (-1, "Дизлайк")], coerce=int)
+    value = forms.TypedChoiceField(choices=[(1, "Лайк"), (-1, "Дизлайк"), (0, "Снять голос")], coerce=int)
 
     def save(self, target, user):
         value = self.cleaned_data["value"]
-        vote, created = target.likes.get_or_create(user=user, defaults={"value": value})
-        if not created and vote.value == value:
-            raise forms.ValidationError("Такая оценка уже поставлена.")
-        if not created:
-            vote.value = value
-            vote.save(update_fields=["value"])
-        return {"score": target.likes.aggregate(total=Sum("value"))["total"], "vote": value}
+        if value == 0:
+            target.likes.filter(user=user).delete()
+        else:
+            vote, created = target.likes.get_or_create(user=user, defaults={"value": value})
+            if not created:
+                if vote.value == value:
+                    raise forms.ValidationError("Такая оценка уже поставлена.")
+                vote.value = value
+                vote.save(update_fields=["value"])
+        return {"score": target.likes.aggregate(total=Sum("value", default=0))["total"], "vote": value}
 
 
 class AcceptedAnswerForm(forms.Form):
